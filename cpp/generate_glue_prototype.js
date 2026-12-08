@@ -25,7 +25,9 @@ for (const line of lines) {
   }
   if (line.startsWith('struct glue_msg_')) {
     insideStruct = true;
-    const structName = line.split(' ')[1];
+    // trim() because this file is checked out with CRLF on Windows and the
+    // line split keeps the \r, which would end up inside the generated names
+    const structName = line.split(' ')[1].trim();
     currentProto = {
       name: '',
       structName,

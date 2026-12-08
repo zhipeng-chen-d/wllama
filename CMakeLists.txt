@@ -21,6 +21,11 @@ set(WLLAMA_LINK_OPTIONS
     -sMODULARIZE=0
     -sINITIAL_MEMORY=128MB
     -sMAXIMUM_MEMORY=4096MB
+    # The default stack here is 64 KiB, which llama.cpp outgrew: building the
+    # graph for a hybrid model (Gated Delta Net) blows past it, and a wasm stack
+    # overflow surfaces as "memory access out of bounds" with no useful stack.
+    # Upstream settled on 5 MB for the same reason.
+    -sSTACK_SIZE=5MB
     -sALLOW_MEMORY_GROWTH=1
     -sFORCE_FILESYSTEM=1
     -sEXPORTED_FUNCTIONS=_main,_wllama_malloc,_wllama_start,_wllama_action,_wllama_exit,_wllama_debug
