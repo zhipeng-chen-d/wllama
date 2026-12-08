@@ -112,7 +112,6 @@ set(LLAMA_SERVER_SRC llama.cpp/tools/server/server-context.cpp
     llama.cpp/tools/server/server-task.cpp
     llama.cpp/tools/server/server-chat.cpp
     llama.cpp/tools/server/server-common.cpp
-    llama.cpp/tools/server/server-queue.cpp
     llama.cpp/tools/server/server-tools.cpp
 )
 
