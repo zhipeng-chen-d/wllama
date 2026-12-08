@@ -13,6 +13,11 @@ on:
     branches:
       - feat/omni-backend
   workflow_dispatch:
+    inputs:
+      profile:
+        description: "build with WebGPU per-op profiling (prints a summary when the backend frees)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -101,6 +106,7 @@ jobs:
           emcmake cmake -B build-wgpu \
             -DGGML_WEBGPU=ON \
             -DGGML_WEBGPU_JSPI=ON \
+            -DGGML_WEBGPU_OP_PROFILE=${{ inputs.profile && 'ON' || 'OFF' }} \
             -DEMDAWNWEBGPU_DIR="$EMDAWNWEBGPU_DIR" \
             -DLLAMA_CURL=OFF \
             -DLLAMA_BUILD_TESTS=OFF \
