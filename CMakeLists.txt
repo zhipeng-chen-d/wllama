@@ -105,7 +105,6 @@ list(REMOVE_ITEM LLAMA_COMMON_SRC
     # chat-parser.cpp wants common_chat_syntax, which omni's chat.h no longer
     # defines, so it has not compiled in a while.
     ${CMAKE_CURRENT_SOURCE_DIR}/llama.cpp/common/chat-parser.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/llama.cpp/common/chat-auto-parser-generator.cpp
 )
 
 set(LLAMA_SERVER_SRC llama.cpp/tools/server/server-context.cpp
