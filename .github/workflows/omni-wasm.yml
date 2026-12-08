@@ -110,7 +110,7 @@ jobs:
       - name: Build (webgpu)
         run: cmake --build build-wgpu --target wllama -j"$(nproc)"
 
-      - name: Configure (compat: asyncify, 32-bit memory)
+      - name: "Configure (compat: asyncify, 32-bit memory)"
         run: |
           emcmake cmake -B build-compat \
             -DWLLAMA_COMPAT=ON \
