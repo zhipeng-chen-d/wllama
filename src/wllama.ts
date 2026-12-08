@@ -915,8 +915,16 @@ export class Wllama {
    * Note: This function will NOT crash if model is not yet loaded
    */
   async exit(): Promise<void> {
-    await this.proxy?.wllamaExit();
-    this.proxy = null as any;
+    // Clearing this in a finally matters: if the wasm module already trapped,
+    // wllamaExit() rejects and the instance would keep a stale proxy, so the
+    // next loadModel() on it fails with "Module is already initialized". The
+    // callers that hit this are the interesting ones — retrying a failed load
+    // and reloading after a settings change.
+    try {
+      await this.proxy?.wllamaExit();
+    } finally {
+      this.proxy = null as any;
+    }
   }
 
   //////////////////////////////////////////////
