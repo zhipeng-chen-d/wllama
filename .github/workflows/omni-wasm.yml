@@ -18,6 +18,10 @@ on:
         description: "build with WebGPU per-op profiling (prints a summary when the backend frees)"
         type: boolean
         default: false
+      gpu_profile:
+        description: "also record per-pass GPU timestamps (adds a compute pass per kernel)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -107,6 +111,7 @@ jobs:
             -DGGML_WEBGPU=ON \
             -DGGML_WEBGPU_JSPI=ON \
             -DGGML_WEBGPU_OP_PROFILE=${{ inputs.profile && 'ON' || 'OFF' }} \
+            -DGGML_WEBGPU_GPU_PROFILE=${{ inputs.gpu_profile && 'ON' || 'OFF' }} \
             -DEMDAWNWEBGPU_DIR="$EMDAWNWEBGPU_DIR" \
             -DLLAMA_CURL=OFF \
             -DLLAMA_BUILD_TESTS=OFF \
