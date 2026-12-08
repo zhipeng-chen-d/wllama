@@ -1,0 +1,141 @@
+name: omni wasm
+
+# Builds wllama against llama.cpp-omni instead of upstream llama.cpp.
+#
+# Two stages on purpose:
+#   compile - WebGPU off, emsdk on the runner (no docker). Fast enough to iterate
+#             on C++ incompatibilities, which is where the risk is.
+#   webgpu  - the real artifact: dawn's emdawnwebgpu port, JSPI, plus the compat
+#             (asyncify) build for Safari/Firefox.
+
+on:
+  push:
+    branches:
+      - feat/omni-backend
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: omni-wasm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Which engine
+        run: |
+          echo "wllama:   $(git rev-parse --short HEAD)"
+          echo "llama.cpp: $(git rev-parse --short HEAD:llama.cpp) ($(cd llama.cpp && git remote get-url origin))"
+
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.20
+
+      - name: Cache build
+        uses: actions/cache@v4
+        with:
+          path: build-omni
+          key: omni-compile-${{ hashFiles('CMakeLists.txt') }}-${{ hashFiles('.gitmodules') }}
+
+      - name: Configure
+        run: |
+          emcmake cmake -B build-omni \
+            -DGGML_WEBGPU=OFF \
+            -DLLAMA_CURL=OFF \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_TOOLS=OFF
+
+      - name: Build
+        run: cmake --build build-omni --target wllama -j"$(nproc)"
+
+      - name: Report
+        run: ls -lh build-omni/wllama.wasm build-omni/wllama.js || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: omni-wasm-cpu
+          path: |
+            build-omni/wllama.wasm
+            build-omni/wllama.js
+          if-no-files-found: ignore
+          retention-days: 7
+
+  webgpu:
+    needs: compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.20
+
+      # ggml's webgpu backend links against dawn's port, which emsdk does not ship.
+      - name: Fetch emdawnwebgpu
+        run: |
+          DAWN_TAG=v20260317.182325
+          EMDAWN_PKG="emdawnwebgpu_pkg-${DAWN_TAG}.zip"
+          curl -sSL -o emdawn.zip \
+            "https://github.com/google/dawn/releases/download/${DAWN_TAG}/${EMDAWN_PKG}"
+          mkdir -p build/emdawn
+          python3 -c "import zipfile; zipfile.ZipFile('emdawn.zip').extractall('build/emdawn')"
+          echo "EMDAWNWEBGPU_DIR=$PWD/build/emdawn/emdawnwebgpu_pkg" >> "$GITHUB_ENV"
+
+      - name: Configure (webgpu, 64-bit memory)
+        run: |
+          emcmake cmake -B build-wgpu \
+            -DGGML_WEBGPU=ON \
+            -DGGML_WEBGPU_JSPI=ON \
+            -DEMDAWNWEBGPU_DIR="$EMDAWNWEBGPU_DIR" \
+            -DLLAMA_CURL=OFF \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_TOOLS=OFF
+
+      - name: Build (webgpu)
+        run: cmake --build build-wgpu --target wllama -j"$(nproc)"
+
+      - name: Configure (compat: asyncify, 32-bit memory)
+        run: |
+          emcmake cmake -B build-compat \
+            -DWLLAMA_COMPAT=ON \
+            -DLLAMA_WASM_MEM64=OFF \
+            -DGGML_WEBGPU=ON \
+            -DGGML_WEBGPU_JSPI=OFF \
+            -DEMDAWNWEBGPU_DIR="$EMDAWNWEBGPU_DIR" \
+            -DLLAMA_CURL=OFF \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_TOOLS=OFF
+
+      - name: Build (compat)
+        run: cmake --build build-compat --target wllama -j"$(nproc)"
+
+      - name: Report
+        run: ls -lh build-wgpu/wllama.wasm build-compat/wllama.wasm || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omni-wasm-webgpu
+          path: |
+            build-wgpu/wllama.wasm
+            build-wgpu/wllama.js
+            build-compat/wllama.wasm
+            build-compat/wllama.js
+          if-no-files-found: error
+          retention-days: 7
