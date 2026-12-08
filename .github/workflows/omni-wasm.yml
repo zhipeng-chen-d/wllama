@@ -126,8 +126,49 @@ jobs:
       - name: Build (compat)
         run: cmake --build build-compat --target wllama -j"$(nproc)"
 
+      # Upstream keeps the two builds apart by hand: the standard one lands in
+      # src/wasm, the compat one in compat/wasm, and the TS layer embeds the
+      # former as a string while the latter is fetched from its own package.
+      - name: Stage the wasm into the source tree
+        run: |
+          mkdir -p src/wasm compat/wasm
+          cp build-wgpu/wllama.js    src/wasm/wllama.js
+          cp build-wgpu/wllama.wasm  src/wasm/wllama.wasm
+          cp build-compat/wllama.js   compat/wasm/wllama.js
+          cp build-compat/wllama.wasm compat/wasm/wllama.wasm
+          ls -lh src/wasm compat/wasm
+
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+
+      # Embeds the glue into src/workers-code/generated.ts and derives the CDN
+      # paths; has to run after the wasm is staged or it captures the old build.
+      - name: Embed the glue
+        run: bash ./scripts/build_worker.sh
+
+      - name: Bundle the ESM package
+        run: npm run build:tsup
+
+      - name: Collect the package
+        run: bash ./scripts/post_build.sh
+
+      - name: Pack
+        run: |
+          npm pack
+          (cd compat && npm pack)
+          ls -lh ./*.tgz compat/*.tgz
+
       - name: Report
-        run: ls -lh build-wgpu/wllama.wasm build-compat/wllama.wasm || true
+        run: ls -lh esm/index.js esm/wasm/wllama.wasm compat/wasm/wllama.wasm
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wllama-omni
+          path: |
+            wllama-wllama-*.tgz
+            compat/wllama-wllama-compat-*.tgz
+          if-no-files-found: error
+          retention-days: 14
 
       - uses: actions/upload-artifact@v4
         with:
