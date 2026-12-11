@@ -26,6 +26,10 @@ on:
         description: "diagnostic: park N MiB of WebGPU device memory at init (0 = off)"
         type: string
         default: "0"
+      mem_warn_mb:
+        description: "warn when our own WebGPU allocations exceed N MiB (0 = off)"
+        type: string
+        default: "0"
 
 permissions:
   contents: read
@@ -117,6 +121,7 @@ jobs:
             -DGGML_WEBGPU_OP_PROFILE=${{ inputs.profile && 'ON' || 'OFF' }} \
             -DGGML_WEBGPU_GPU_PROFILE=${{ inputs.gpu_profile && 'ON' || 'OFF' }} \
             -DGGML_WEBGPU_HOG_MB=${{ inputs.hog_mb || '0' }} \
+            -DGGML_WEBGPU_MEM_WARN_MB=${{ inputs.mem_warn_mb || '0' }} \
             -DEMDAWNWEBGPU_DIR="$EMDAWNWEBGPU_DIR" \
             -DLLAMA_CURL=OFF \
             -DLLAMA_BUILD_TESTS=OFF \
