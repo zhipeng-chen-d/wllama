@@ -572,6 +572,13 @@ export class Wllama {
       offload_kqv: params.offload_kqv,
       n_batch: params.n_batch,
       n_ubatch: params.n_ubatch,
+      // 混合架构（SSM + 周期性全注意力，如 Qwen3.5）的前缀复用依赖 context checkpoint。
+      // 引擎的淘汰规则是「与上一个存活 checkpoint 相距不足 checkpoint_min_step 就删」，
+      // 默认 min_step = 8192，短会话里 checkpoint 会被删到只剩最旧的，于是每轮都退化成
+      // 从头预填充（首字突刺 2–3 倍，见 llama.cpp #20225）。这两个字段 glue 早就有了，
+      // 只是这里没转发，调用方设了也不生效。
+      n_ctx_checkpoints: params.n_ctx_checkpoints,
+      checkpoint_min_step: params.checkpoint_min_step,
       pooling_type: params.pooling_type as string,
       rope_scaling_type: params.rope_scaling_type as string,
       rope_freq_base: params.rope_freq_base,

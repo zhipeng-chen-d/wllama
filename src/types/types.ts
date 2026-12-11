@@ -56,6 +56,10 @@ export interface LoadModelParams {
   ctx_shift?: boolean;
   cache_idle_slots?: boolean;
   n_cache_reuse?: number;
+  /** 每个 slot 最多保留多少个 context checkpoint（引擎默认 32）。混合架构模型的 KV 复用靠它。 */
+  n_ctx_checkpoints?: number;
+  /** checkpoint 之间的最小间距（token）。默认 8192，短会话里会把 checkpoint 删光，设 0 关闭该规则。 */
+  checkpoint_min_step?: number;
   lora_adapters?: { path: string; scale?: number }[];
   lora_init_without_apply?: boolean;
   spec_draft_model?: string;
